@@ -138,14 +138,14 @@ def _safe_extract_zip(zf, dest):
 
 
 def _extract_archive(path, dest):
-    ext = path.suffix.lower()
+    low = path.name.lower()
     dest.mkdir(parents=True, exist_ok=True)
-    if ext == ".zip":
+    if low.endswith(".zip"):
         with zipfile.ZipFile(path) as z:
             _safe_extract_zip(z, dest)
         return "zip"
     # rar / 7z: try tar (bsdtar on Windows reads both), then 7z/unrar
-    if ext in (".rar", ".7z"):
+    if low.endswith((".rar", ".7z")):
         for cmd in (["tar", "-xf", str(path), "-C", str(dest)],
                     ["7z", "x", "-y", f"-o{dest}", str(path)],
                     ["unrar", "x", "-y", str(path), str(dest)]):
@@ -157,12 +157,12 @@ def _extract_archive(path, dest):
             except Exception:
                 continue
         raise ValueError("cannot extract .rar/.7z on this machine; please upload .zip")
-    if ext in (".tar", ".tgz", ".tar.gz", ".tbz2"):
+    if low.endswith((".tar", ".tgz", ".tar.gz", ".tbz2", ".tar.bz2")):
         import tarfile
         with tarfile.open(path) as tf:
             tf.extractall(dest)
         return "tar"
-    raise ValueError("unsupported archive type: " + ext)
+    raise ValueError("unsupported archive type: " + path.name)
 
 
 def _expand_nested(root, depth=0):
@@ -235,7 +235,15 @@ def _store_upload(source_root, agent_rel, team_name, token):
 
 def add_upload(file_storage, display_name=None):
     filename = file_storage.filename or "upload.zip"
-    ext = Path(filename).suffix.lower()
+    low = filename.lower()
+    if low.endswith(".tar.gz"):
+        ext = ".tar.gz"
+    elif low.endswith(".tar.bz2"):
+        ext = ".tar.bz2"
+    elif low.endswith(".tbz2"):
+        ext = ".tbz2"
+    else:
+        ext = Path(filename).suffix.lower()
     token = uuid.uuid4().hex[:12]
     work = config.TMP_DIR / ("upload_" + token)
     work.mkdir(parents=True, exist_ok=True)
@@ -254,7 +262,7 @@ def add_upload(file_storage, display_name=None):
                 team_name = "上传队伍"
             return _store_upload(work, "agent.py", team_name, token)
 
-        if ext not in (".zip", ".rar", ".7z", ".tar", ".tgz", ".tar.gz", ".tbz2"):
+        if ext not in (".zip", ".rar", ".7z", ".tar", ".tgz", ".tar.gz", ".tbz2", ".tar.bz2"):
             raise ValueError("please upload agent.py, .zip (recommended), .rar, .7z or .tar.gz")
         archive = work / ("source" + ext)
         file_storage.save(str(archive))
