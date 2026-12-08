@@ -206,6 +206,18 @@ def _expand_nested(root, depth=0):
             continue
 
 
+def _friendly_load_error(msg):
+    m = re.search(r"No module named '([^']+)'", msg)
+    if m:
+        mod = m.group(1).split(".")[0]
+        return (f"缺少模块 `{mod}`。如果它是队伍同目录下的包/文件，"
+                f"请把整个队伍目录（agent.py + {mod}/）压成 zip 上传，"
+                f"不要只传单个 agent.py；如果是第三方库，请确认平台环境已安装。")
+    if "No such file or directory" in msg:
+        return "缺少同目录资源文件。请把 agent.py 和它依赖的模型/配置一起压成 zip 上传。"
+    return "agent failed to load: " + msg[-1200:]
+
+
 def _validate_agent(agent_path):
     if not config.PLATFORM or not config.CORE:
         return True, "platform not found; skipped validation"
@@ -282,7 +294,7 @@ def add_upload(file_storage, display_name=None):
                 raise ValueError("file too large")
             ok, msg = _validate_agent(agent)
             if not ok:
-                raise ValueError("agent failed to load: " + msg)
+                raise ValueError(_friendly_load_error(msg))
             stem = Path(filename).stem
             team_name = display_name.strip() if display_name else stem
             if not team_name or team_name.lower() == "agent":
@@ -305,7 +317,7 @@ def add_upload(file_storage, display_name=None):
         chosen = agents[0]
         ok, msg = _validate_agent(chosen)
         if not ok:
-            raise ValueError("agent failed to load: " + msg)
+            raise ValueError(_friendly_load_error(msg))
         team_name = display_name.strip() if display_name else Path(filename).stem
         team_name = team_name or chosen.parent.name
         return _store_upload(extracted, chosen.relative_to(extracted).as_posix(),
