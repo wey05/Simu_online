@@ -4,6 +4,7 @@ import concurrent.futures
 import json
 import queue
 import random
+import shutil
 import threading
 import time
 import traceback
@@ -82,6 +83,40 @@ def start_worker():
     t.start()
 
 
+def _log_dirs():
+    if not config.PLATFORM:
+        return []
+    return [config.PLATFORM / "log", config.PLATFORM / "replay_log"]
+
+
+def _snapshot_logs():
+    snap = {}
+    for d in _log_dirs():
+        if d.exists():
+            snap[str(d)] = {p.name for p in d.iterdir()}
+        else:
+            snap[str(d)] = None
+    return snap
+
+
+def _clean_new_logs(snap):
+    for d in _log_dirs():
+        key = str(d)
+        old = snap.get(key, None)
+        if not d.exists():
+            continue
+        for p in d.iterdir():
+            if old is not None and p.name in old:
+                continue
+            try:
+                if p.is_dir():
+                    shutil.rmtree(p, ignore_errors=True)
+                else:
+                    p.unlink(missing_ok=True)
+            except Exception:
+                pass
+
+
 def _worker_loop():
     while True:
         job_id = QUEUE.get()
@@ -90,6 +125,7 @@ def _worker_loop():
         job = JOBS.get(job_id)
         if not job:
             continue
+        snap = _snapshot_logs()
         try:
             _run_job(job)
         except Exception as e:
@@ -99,6 +135,7 @@ def _worker_loop():
                 job["finished"] = time.time()
             _save_job(job)
         finally:
+            _clean_new_logs(snap)
             QUEUE.task_done()
 
 
