@@ -222,7 +222,7 @@ def aggregate(records, roster, map_infos, job):
                 pm = s["per_map"][mp]
                 pm["games"] += 1
                 won = (winner == 1 and side == "red") or (winner == 2 and side == "blue")
-                drew = winner == 0
+                drew = winner not in (1, 2)  # Winner 3 / 0 = draw; 0 also covers crash/timeout draw
                 if drew:
                     s["d"] += 1
                     pm["d"] += 1
@@ -249,7 +249,7 @@ def aggregate(records, roster, map_infos, job):
             ps["games"] += 1
             pmps = ps["by_map"][mp]
             pmps["games"] += 1
-            if winner == 0:
+            if winner not in (1, 2):
                 ps["draws"] += 1
                 pmps["draws"] += 1
             else:
