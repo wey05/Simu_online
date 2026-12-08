@@ -7,179 +7,305 @@
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<header class="topbar">
-  <div class="brand">
-    <span class="logo">◈</span>
-    <div>
-      <h1>simu_online</h1>
-      <p>3v3 坦克智能体 · 本地评测擂台</p>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">◈</div>
+      <div class="brand-text">
+        <strong>simu_online</strong>
+        <span>3v3 tank arena</span>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <button class="nav-item active" data-view="dashboard">
+        <span class="nav-icon">▦</span><span>概览</span>
+      </button>
+      <button class="nav-item" data-view="teams">
+        <span class="nav-icon">◎</span><span>队伍</span>
+      </button>
+      <button class="nav-item" data-view="battle">
+        <span class="nav-icon">⚔</span><span>对战</span>
+      </button>
+      <button class="nav-item" data-view="results">
+        <span class="nav-icon">▤</span><span>排名</span>
+      </button>
+      <button class="nav-item" data-view="history">
+        <span class="nav-icon">◷</span><span>历史</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="platform-badge" id="platform-badge"><span class="dot"></span><span>检查平台…</span></div>
+      <div class="tiny">本地运行 · CPU 评测 · 官方引擎</div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="page-head">
+        <h1 id="page-title">概览</h1>
+        <p id="page-subtitle">今天想测哪一队？</p>
+      </div>
+      <div class="top-actions">
+        <button class="pill job-pill hidden" id="active-job-pill">
+          <span class="dot"></span><span id="active-job-text">任务</span>
+        </button>
+        <button class="btn primary" id="quick-battle">新建对战</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- ================= DASHBOARD ================= -->
+      <section class="view active" id="view-dashboard">
+        <div class="hero">
+          <div class="hero-copy">
+            <span class="eyebrow">LOCAL BENCHMARK</span>
+            <h2>把强队拉进同一个擂台，<br>用同一套口径跑排名。</h2>
+            <p>内置第八轮前 10 名，上传你自己的 agent，自由选图、选赛制、选并发。所有对局走官方引擎，胜率/积分/分图一次看全。</p>
+            <div class="hero-actions">
+              <button class="btn primary" data-go="battle">开始评测</button>
+              <button class="btn ghost" data-go="teams">上传队伍</button>
+            </div>
+          </div>
+          <div class="hero-art">
+            <div class="arena">
+              <div class="arena-grid"></div>
+              <span class="tank t1"></span><span class="tank t2"></span><span class="tank t3"></span>
+              <span class="tank b1"></span><span class="tank b2"></span><span class="tank b3"></span>
+              <div class="scan"></div>
+            </div>
+            <div class="art-caption">10 built-in squads · 6 maps · 1 arena</div>
+          </div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-card"><span class="stat-label">内置队伍</span><strong id="stat-builtin">-</strong><span class="stat-sub">第八轮前 10</span></div>
+          <div class="stat-card"><span class="stat-label">我的队伍</span><strong id="stat-uploaded">-</strong><span class="stat-sub">本地上传</span></div>
+          <div class="stat-card"><span class="stat-label">地图</span><strong id="stat-maps">-</strong><span class="stat-sub">16×16 / 24×24</span></div>
+          <div class="stat-card"><span class="stat-label">最新任务</span><strong id="stat-latest">-</strong><span class="stat-sub" id="stat-latest-sub">还没有任务</span></div>
+        </div>
+
+        <div class="dash-grid">
+          <div class="card">
+            <div class="card-head">
+              <div><h3>最新排名</h3><p class="muted">最近一次完成的任务前三名</p></div>
+              <button class="btn ghost small" data-go="results">查看完整结果</button>
+            </div>
+            <div id="latest-result" class="latest-result"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div><h3>怎么用</h3><p class="muted">三步开跑</p></div>
+            </div>
+            <ol class="steps">
+              <li><span>01</span><div><b>准备队伍</b><p>直接用内置前 10，或在「队伍」页上传 agent.py / zip。</p></div></li>
+              <li><span>02</span><div><b>设置对战</b><p>选赛制、地图、每边局数和并发数。</p></div></li>
+              <li><span>03</span><div><b>看排名</b><p>胜率、积分、分图和对阵明细，可导出 CSV。</p></div></li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TEAMS ================= -->
+      <section class="view" id="view-teams">
+        <div class="card upload-card">
+          <div class="card-head">
+            <div><h3>上传队伍</h3><p class="muted">支持单个 <code>agent.py</code>、zip / rar / 7z / tar.gz。上传后可重命名。</p></div>
+            <span class="badge-soft">本地校验</span>
+          </div>
+          <div class="drop-zone" id="drop-zone">
+            <div class="drop-icon">⇪</div>
+            <div class="drop-text">
+              <strong>把文件拖到这里，或点击选择</strong>
+              <span>agent.py 单文件，或包含 agent.py 的压缩包</span>
+            </div>
+            <input type="file" id="upload-file" accept=".py,.zip,.rar,.7z,.tar,.tgz,.gz,.tbz2">
+          </div>
+          <div class="upload-bar">
+            <input type="text" id="upload-name" placeholder="队伍名称（可选，上传后也能改）" maxlength="60">
+            <button class="btn primary" id="upload-btn">上传并校验</button>
+            <span class="msg" id="upload-msg"></span>
+          </div>
+        </div>
+
+        <div class="list-head">
+          <div><h2>我的队伍</h2><p class="muted" id="uploaded-count">0 支</p></div>
+          <input type="search" id="team-search" placeholder="搜索队伍…">
+        </div>
+        <div class="team-grid" id="upload-grid"></div>
+        <div class="empty hidden" id="upload-empty">
+          <div class="empty-icon">◇</div>
+          <p>还没有上传队伍。上传一个 agent.py 试试。</p>
+        </div>
+
+        <div class="list-head">
+          <div><h2>内置强队</h2><p class="muted">第八轮评测前 10 名 · 仅用于本地黑盒评测</p></div>
+          <span class="badge-soft" id="builtin-count">10 支</span>
+        </div>
+        <div class="team-grid" id="builtin-grid"></div>
+      </section>
+
+      <!-- ================= BATTLE ================= -->
+      <section class="view" id="view-battle">
+        <div class="battle-layout">
+          <div class="battle-settings">
+            <div class="card">
+              <div class="card-head"><div><h3>赛制</h3><p class="muted">单挑或全员循环</p></div></div>
+              <div class="segmented" id="mode-seg">
+                <button class="seg active" data-mode="round_robin">循环赛<small>两两打</small></button>
+                <button class="seg" data-mode="single">单挑<small>恰好 2 队</small></button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><div><h3>地图</h3><p class="muted">可多选，默认 3 张</p></div>
+                <div class="mini-actions"><button class="btn ghost small" id="maps-all">全选</button><button class="btn ghost small" id="maps-none">清空</button></div>
+              </div>
+              <div class="map-grid" id="maps-grid"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><div><h3>对局设置</h3><p class="muted">官方口径：每对每图 5 红 + 5 蓝</p></div></div>
+              <div class="setting-row">
+                <span>每边局数 / 图</span>
+                <div class="segmented compact" id="games-seg">
+                  <button class="seg" data-games="1">1</button><button class="seg" data-games="2">2</button>
+                  <button class="seg" data-games="3">3</button><button class="seg active" data-games="5">5</button>
+                  <button class="seg" data-games="10">10</button><button class="seg" data-games="20">20</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <span>红蓝模式</span>
+                <div class="segmented compact" id="side-seg">
+                  <button class="seg active" data-side="both">都打</button>
+                  <button class="seg" data-side="red">只红</button>
+                  <button class="seg" data-side="blue">只蓝</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <span>排名依据</span>
+                <select id="ranking">
+                  <option value="winrate">胜率优先（官方）</option>
+                  <option value="points">积分优先</option>
+                  <option value="avg_points">场均得分优先</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <span>并发进程 <b id="workers-value">8</b></span>
+                <input type="range" id="workers" min="1" max="24" value="8">
+              </div>
+              <details class="advanced">
+                <summary>高级选项</summary>
+                <div class="advanced-grid">
+                  <label>单 leg 超时（秒）<input type="number" id="timeout" min="10" max="900" value="180"></label>
+                  <label class="check"><input type="checkbox" id="shuffle"> 随机打乱顺序</label>
+                  <label>随机种子<input type="number" id="seed" value="0"></label>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <div class="battle-teams">
+            <div class="card pick-card">
+              <div class="card-head">
+                <div><h3>选择队伍</h3><p class="muted" id="selected-count">已选 0 队</p></div>
+                <div class="mini-actions"><button class="btn ghost small" id="pick-all">全选</button><button class="btn ghost small" id="pick-none">清空</button></div>
+              </div>
+              <input type="search" id="pick-search" placeholder="搜索内置 / 上传队伍…">
+              <div class="pick-grid" id="pick-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="launch-bar">
+          <div class="launch-summary" id="launch-summary">选队伍、地图，开始。</div>
+          <div class="launch-actions">
+            <span class="msg" id="start-msg"></span>
+            <button class="btn primary big" id="start-btn">开始评测</button>
+          </div>
+        </div>
+
+        <div class="card job-card hidden" id="battle-job">
+          <div class="job-head">
+            <div><h3 id="battle-job-title">任务运行中</h3><p class="muted" id="battle-job-id"></p></div>
+            <span class="state-pill" id="battle-job-state">running</span>
+          </div>
+          <div class="progress"><div class="progress-bar" id="battle-progress"></div></div>
+          <div class="job-meta" id="battle-job-meta"></div>
+        </div>
+      </section>
+
+      <!-- ================= RESULTS ================= -->
+      <section class="view" id="view-results">
+        <div class="empty" id="result-empty">
+          <div class="empty-icon">▤</div>
+          <p>还没有结果。去「对战」页开一局。</p>
+          <button class="btn primary" data-go="battle">去对战</button>
+        </div>
+
+        <div id="result-content" class="hidden">
+          <div class="card result-head">
+            <div class="result-title">
+              <div><h2 id="result-title-text">排名结果</h2><p class="muted" id="result-subtitle"></p></div>
+              <button class="btn ghost" id="export-csv">导出 CSV</button>
+            </div>
+            <div class="result-summary" id="result-summary"></div>
+            <div class="podium" id="podium"></div>
+          </div>
+
+          <div class="tabs" id="result-tabs">
+            <button class="tab active" data-tab="rank">总排名</button>
+            <button class="tab" data-tab="map">分图胜率</button>
+            <button class="tab" data-tab="pair">对阵明细</button>
+          </div>
+
+          <div class="card tab-panel active" id="tab-rank">
+            <div class="table-wrap">
+              <table class="rank-table">
+                <thead><tr>
+                  <th>#</th><th>队伍</th><th>总局数</th><th>胜</th><th>负</th><th>平</th>
+                  <th>胜率</th><th>总得分</th><th>平均得分</th>
+                  <th>平均步数</th><th>平均时长(s)</th><th>平均帧率</th><th>异常</th>
+                </tr></thead>
+                <tbody id="rank-body"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card tab-panel" id="tab-map">
+            <div class="table-wrap"><table><thead><tr id="map-head"></tr></thead><tbody id="map-body"></tbody></table></div>
+          </div>
+          <div class="card tab-panel" id="tab-pair">
+            <div class="table-wrap"><table><thead><tr>
+              <th>A</th><th>B</th><th>局数</th><th>A 胜</th><th>B 胜</th><th>平</th>
+            </tr></thead><tbody id="pair-body"></tbody></table></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= HISTORY ================= -->
+      <section class="view" id="view-history">
+        <div class="list-head"><div><h2>历史任务</h2><p class="muted">点击任意任务载入结果</p></div></div>
+        <div class="history-list" id="history-list"></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<div class="modal hidden" id="modal">
+  <div class="modal-backdrop" data-close="1"></div>
+  <div class="modal-card">
+    <h3 id="modal-title">给队伍取个名字</h3>
+    <p class="muted" id="modal-hint">上传后可以随时重命名。</p>
+    <input type="text" id="modal-input" maxlength="60" placeholder="队伍名称">
+    <div class="modal-actions">
+      <button class="btn ghost" id="modal-cancel">取消</button>
+      <button class="btn primary" id="modal-save">保存</button>
     </div>
   </div>
-  <div class="status" id="platform-status">加载中…</div>
-</header>
-
-<main>
-  <section class="card" id="teams-card">
-    <div class="section-head">
-      <h2>队伍</h2>
-      <div class="muted" id="team-count"></div>
-    </div>
-
-    <div class="upload-row">
-      <div class="upload-box">
-        <h3>上传队伍</h3>
-        <p class="muted">zip 推荐；也支持 rar / 7z / tar.gz。压缩包内需有 agent.py，相关资源可一起打包。</p>
-        <div class="upload-controls">
-          <input type="file" id="upload-file" accept=".zip,.rar,.7z,.tar,.tgz,.gz,.tbz2">
-          <input type="text" id="upload-name" placeholder="队伍名称（可选）">
-          <button class="btn primary" id="upload-btn">上传并校验</button>
-        </div>
-        <div class="msg" id="upload-msg"></div>
-      </div>
-    </div>
-
-    <div class="team-grid" id="team-grid"></div>
-  </section>
-
-  <section class="card" id="match-card">
-    <div class="section-head">
-      <h2>开打</h2>
-      <div class="muted">单挑或循环赛；红蓝双方都会打（可选只打一边）</div>
-    </div>
-
-    <div class="form-grid">
-      <label>赛制
-        <select id="mode">
-          <option value="round_robin">循环赛（所有选中队伍两两打）</option>
-          <option value="single">单挑（恰好 2 队）</option>
-        </select>
-      </label>
-      <label>排名依据
-        <select id="ranking">
-          <option value="winrate">胜率优先（官方口径）</option>
-          <option value="points">积分优先</option>
-          <option value="avg_points">场均得分优先</option>
-        </select>
-      </label>
-      <label>红蓝模式
-        <select id="side-mode">
-          <option value="both">红蓝都打（平衡）</option>
-          <option value="red">只打红方</option>
-          <option value="blue">只打蓝方</option>
-        </select>
-      </label>
-      <label>每边局数 / 图
-        <select id="games">
-          <option value="1">1</option>
-          <option value="2">2</option>
-          <option value="3">3</option>
-          <option value="5" selected>5</option>
-          <option value="10">10</option>
-          <option value="20">20</option>
-        </select>
-      </label>
-      <label>并发进程
-        <input type="number" id="workers" min="1" max="24" value="8">
-      </label>
-      <label>单 leg 超时（秒）
-        <input type="number" id="timeout" min="10" max="900" value="180">
-      </label>
-      <label class="check-inline">随机打乱顺序
-        <input type="checkbox" id="shuffle">
-      </label>
-      <label>随机种子
-        <input type="number" id="seed" value="0">
-      </label>
-    </div>
-
-    <div class="maps-block">
-      <div class="section-subhead">
-        <h3>地图</h3>
-        <button class="btn ghost small" id="maps-all">全选</button>
-        <button class="btn ghost small" id="maps-none">清空</button>
-      </div>
-      <div class="map-grid" id="map-grid"></div>
-    </div>
-
-    <div class="selection-head">
-      <h3>选择队伍</h3>
-      <div>
-        <button class="btn ghost small" id="teams-all">全选</button>
-        <button class="btn ghost small" id="teams-none">清空</button>
-        <span class="muted" id="selected-count"></span>
-      </div>
-    </div>
-    <div class="pick-grid" id="pick-grid"></div>
-
-    <div class="launch-row">
-      <button class="btn primary big" id="start-btn">开始评测</button>
-      <div class="msg" id="start-msg"></div>
-    </div>
-  </section>
-
-  <section class="card" id="job-card">
-    <div class="section-head">
-      <h2>当前任务</h2>
-      <div class="muted" id="job-id"></div>
-    </div>
-    <div class="job-status" id="job-status">还没有任务</div>
-    <div class="progress"><div class="progress-bar" id="progress-bar"></div></div>
-    <div class="job-meta" id="job-meta"></div>
-  </section>
-
-  <section class="card" id="result-card">
-    <div class="section-head">
-      <h2>排名结果</h2>
-      <div class="result-actions">
-        <button class="btn ghost small" id="export-csv" disabled>导出 CSV</button>
-        <button class="btn ghost small" id="toggle-maps" disabled>分图明细</button>
-      </div>
-    </div>
-    <div class="result-summary" id="result-summary"></div>
-    <div class="table-wrap">
-      <table id="rank-table">
-        <thead>
-          <tr>
-            <th>#</th><th>队伍</th><th>总局数</th><th>胜</th><th>负</th><th>平</th>
-            <th>胜率</th><th>总得分</th><th>平均得分</th>
-            <th>平均步数</th><th>平均时长(s)</th><th>平均帧率</th><th>异常</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-    </div>
-    <div class="detail-block hidden" id="map-detail">
-      <h3>分图胜率</h3>
-      <div class="table-wrap">
-        <table id="map-table">
-          <thead><tr id="map-head"></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </div>
-    <div class="detail-block hidden" id="pair-detail">
-      <h3>对阵明细</h3>
-      <div class="table-wrap">
-        <table id="pair-table">
-          <thead><tr><th>A</th><th>B</th><th>局数</th><th>A 胜</th><th>B 胜</th><th>平</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <section class="card" id="history-card">
-    <div class="section-head">
-      <h2>历史任务</h2>
-      <div class="muted">点击载入结果</div>
-    </div>
-    <div class="history-list" id="history-list"></div>
-  </section>
-</main>
-
-<footer>
-  <span>simu_online · local only · official engine via platform/simulation_challenge</span>
-</footer>
+</div>
 
 <script src="/static/app.js"></script>
 </body>

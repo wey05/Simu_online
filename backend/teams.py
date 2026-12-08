@@ -107,6 +107,26 @@ def delete_upload(team_id):
     return True, "deleted"
 
 
+def rename_upload(team_id, new_name):
+    t = get_team(team_id)
+    if not t:
+        return False, "team not found"
+    if t["builtin"]:
+        return False, "builtin teams cannot be renamed"
+    new_name = (new_name or "").strip()
+    if not new_name:
+        return False, "name cannot be empty"
+    if len(new_name) > 60:
+        return False, "name too long (max 60)"
+    meta_path = Path(t["path"]) / "meta.json"
+    meta = _read_meta(Path(t["path"]))
+    meta["name"] = new_name
+    meta["id"] = t["id"]
+    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2),
+                         encoding="utf-8")
+    return True, new_name
+
+
 def _safe_extract_zip(zf, dest):
     dest = dest.resolve()
     for info in zf.infolist():
@@ -192,53 +212,68 @@ def _validate_agent(agent_path):
         return False, repr(e)
 
 
+def _store_upload(source_root, agent_rel, team_name, token):
+    team_name = (team_name or "").strip() or "上传队伍"
+    team_id = "up_" + time.strftime("%Y%m%d_%H%M%S") + "_" + _slug(team_name)
+    dest = config.TEAMS_UPLOADS / team_id
+    if dest.exists():
+        team_id += "_" + token[:4]
+        dest = config.TEAMS_UPLOADS / team_id
+    shutil.copytree(source_root, dest)
+    meta = {
+        "id": team_id,
+        "name": team_name,
+        "description": "上传 · " + agent_rel,
+        "builtin": False,
+        "agent": agent_rel,
+        "created": time.time(),
+    }
+    (dest / "meta.json").write_text(
+        json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return _team_from_dir(dest, False)
+
+
 def add_upload(file_storage, display_name=None):
     filename = file_storage.filename or "upload.zip"
     ext = Path(filename).suffix.lower()
-    if ext not in (".zip", ".rar", ".7z", ".tar", ".tgz", ".tar.gz", ".tbz2"):
-        raise ValueError("please upload .zip (recommended), .rar, .7z or .tar.gz")
     token = uuid.uuid4().hex[:12]
     work = config.TMP_DIR / ("upload_" + token)
     work.mkdir(parents=True, exist_ok=True)
-    archive = work / ("source" + ext)
-    file_storage.save(str(archive))
-    size = archive.stat().st_size
-    if size > config.MAX_UPLOAD_BYTES:
-        shutil.rmtree(work, ignore_errors=True)
-        raise ValueError(f"file too large: {size/1024/1024:.1f} MB > 100 MB")
-    extracted = work / "extracted"
     try:
+        if ext == ".py":
+            agent = work / "agent.py"
+            file_storage.save(str(agent))
+            if agent.stat().st_size > config.MAX_UPLOAD_BYTES:
+                raise ValueError("file too large")
+            ok, msg = _validate_agent(agent)
+            if not ok:
+                raise ValueError("agent failed to load: " + msg)
+            stem = Path(filename).stem
+            team_name = display_name.strip() if display_name else stem
+            if not team_name or team_name.lower() == "agent":
+                team_name = "上传队伍"
+            return _store_upload(work, "agent.py", team_name, token)
+
+        if ext not in (".zip", ".rar", ".7z", ".tar", ".tgz", ".tar.gz", ".tbz2"):
+            raise ValueError("please upload agent.py, .zip (recommended), .rar, .7z or .tar.gz")
+        archive = work / ("source" + ext)
+        file_storage.save(str(archive))
+        size = archive.stat().st_size
+        if size > config.MAX_UPLOAD_BYTES:
+            raise ValueError(f"file too large: {size/1024/1024:.1f} MB > 100 MB")
+        extracted = work / "extracted"
         _extract_archive(archive, extracted)
         _expand_nested(extracted)
         agents = _find_agent(extracted)
         if not agents:
             raise ValueError("no agent.py found in the archive")
-        if len(agents) > 1:
-            # keep the shallowest; the whole tree is preserved for its resources
-            pass
         chosen = agents[0]
         ok, msg = _validate_agent(chosen)
         if not ok:
             raise ValueError("agent failed to load: " + msg)
         team_name = display_name.strip() if display_name else Path(filename).stem
         team_name = team_name or chosen.parent.name
-        team_id = "up_" + time.strftime("%Y%m%d_%H%M%S") + "_" + _slug(team_name)
-        dest = config.TEAMS_UPLOADS / team_id
-        if dest.exists():
-            team_id += "_" + token[:4]
-            dest = config.TEAMS_UPLOADS / team_id
-        shutil.copytree(extracted, dest)
-        rel = chosen.relative_to(extracted).as_posix()
-        meta = {
-            "id": team_id,
-            "name": team_name,
-            "description": "uploaded",
-            "builtin": False,
-            "agent": rel,
-            "created": time.time(),
-        }
-        (dest / "meta.json").write_text(
-            json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
-        return _team_from_dir(dest, False)
+        return _store_upload(extracted, chosen.relative_to(extracted).as_posix(),
+                             team_name, token)
     finally:
         shutil.rmtree(work, ignore_errors=True)

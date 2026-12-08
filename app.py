@@ -69,6 +69,15 @@ def api_delete_team(team_id):
     return jsonify({"ok": False, "error": msg}), 400
 
 
+@app.patch("/api/teams/<team_id>")
+def api_rename_team(team_id):
+    payload = request.get_json(silent=True) or {}
+    ok, msg = teams.rename_upload(team_id, payload.get("name", ""))
+    if ok:
+        return jsonify({"ok": True, "name": msg})
+    return jsonify({"ok": False, "error": msg}), 400
+
+
 @app.get("/api/maps")
 def api_maps():
     return jsonify(runner.list_maps())
