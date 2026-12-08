@@ -148,9 +148,18 @@ function teamCard(t, uploaded = false) {
   desc.textContent = t.description || t.agent;
   info.append(name, desc);
   card.append(av, info);
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  const download = document.createElement("button");
+  download.className = "icon-btn";
+  download.textContent = "下载";
+  download.title = "打包下载这支队伍的代码和资源";
+  download.onclick = (e) => {
+    e.stopPropagation();
+    window.location = `/api/teams/${encodeURIComponent(t.id)}/download`;
+  };
+  actions.append(download);
   if (uploaded) {
-    const actions = document.createElement("div");
-    actions.className = "actions";
     const rename = document.createElement("button");
     rename.className = "icon-btn";
     rename.textContent = "重命名";
@@ -160,8 +169,8 @@ function teamCard(t, uploaded = false) {
     del.textContent = "删除";
     del.onclick = (e) => { e.stopPropagation(); deleteTeam(t); };
     actions.append(rename, del);
-    card.append(actions);
   }
+  card.append(actions);
   return card;
 }
 

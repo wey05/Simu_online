@@ -78,6 +78,16 @@ def api_rename_team(team_id):
     return jsonify({"ok": False, "error": msg}), 400
 
 
+@app.get("/api/teams/<team_id>/download")
+def api_download_team(team_id):
+    try:
+        buf, name = teams.team_zip(team_id)
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 404
+    return send_file(buf, mimetype="application/zip", as_attachment=True,
+                     download_name=name)
+
+
 @app.get("/api/maps")
 def api_maps():
     return jsonify(runner.list_maps())

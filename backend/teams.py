@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Team registry, upload extraction and validation."""
+import io
 import json
 import os
 import re
@@ -125,6 +126,32 @@ def rename_upload(team_id, new_name):
     meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2),
                          encoding="utf-8")
     return True, new_name
+
+
+def team_zip(team_id):
+    """Return (BytesIO zip, download_name) with the team's code and resources.
+
+    Excludes app metadata and Python caches so the archive is a clean code drop.
+    """
+    t = get_team(team_id)
+    if not t:
+        raise ValueError("team not found")
+    root = Path(t["path"])
+    folder = _safe_name(t["name"]) or t["id"]
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in root.rglob("*"):
+            if not p.is_file():
+                continue
+            rel = p.relative_to(root)
+            if "__pycache__" in rel.parts or p.suffix.lower() in (".pyc", ".pyo"):
+                continue
+            if p.name == "meta.json" and rel.parent == Path("."):
+                continue
+            z.write(p, arcname=f"{folder}/{rel.as_posix()}")
+    buf.seek(0)
+    download_name = f"{t['id']}_code.zip"
+    return buf, download_name
 
 
 def _safe_extract_zip(zf, dest):
