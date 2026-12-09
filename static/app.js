@@ -8,7 +8,6 @@ const state = {
   latestResult: null,
   latestJob: null,
   pollTimer: null,
-  historyTimer: null,
   view: "dashboard",
   activeTab: "rank",
   modalTeamId: null,
@@ -17,6 +16,13 @@ const state = {
   mode: "round_robin",
   games: 5,
   side: "both",
+  historyPage: 0,
+  historyPageSize: 15,
+  historyTotal: 0,
+  historyQuery: "",
+  historyStatus: "",
+  historyLoading: false,
+  selectedJobs: new Set(),
 };
 
 const $ = (id) => document.getElementById(id);
@@ -34,8 +40,8 @@ const VIEW_META = {
   dashboard: ["概览", "今天想测哪一队？"],
   teams: ["队伍", "内置强队 + 你的上传"],
   battle: ["对战", "选赛制、地图和并发，然后开跑"],
-  results: ["排名", "总排名、分图胜率、对阵明细"],
-  history: ["历史", "回看每一次评测"],
+  results: ["评测详情", "总排名、分图胜率、对阵明细"],
+  history: ["历史", "搜索、筛选、分页管理每一次评测"],
 };
 
 /* ---------------- toast / modal ---------------- */
@@ -84,7 +90,8 @@ function setView(view) {
   state.view = view;
   document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
   $(`view-${view}`)?.classList.add("active");
-  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+  const navView = view === "results" ? "history" : view;
+  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.view === navView));
   $("page-title").textContent = VIEW_META[view][0];
   $("page-subtitle").textContent = VIEW_META[view][1];
   if (location.hash !== `#${view}`) history.replaceState(null, "", `#${view}`);
@@ -92,7 +99,10 @@ function setView(view) {
   if (view === "teams") renderTeams();
   if (view === "battle") renderBattle();
   if (view === "results") renderResultView();
-  if (view === "history") renderHistory();
+  if (view === "history") {
+    renderHistory();
+    if (state.historyLoaded) loadHistory();
+  }
 }
 
 /* ---------------- status ---------------- */
@@ -203,33 +213,71 @@ async function deleteTeam(t) {
   }
 }
 
-async function uploadFile(file) {
-  if (!file) return;
+function setUploadProgress(pct, text, indeterminate = false) {
+  const box = $("upload-progress");
+  const bar = $("upload-progress-bar");
+  box.classList.remove("hidden");
+  box.classList.toggle("indeterminate", indeterminate);
+  if (!indeterminate) bar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+  $("upload-progress-text").textContent = text || "";
+}
+
+function uploadFile(file) {
+  if (!file) {
+    $("upload-msg").textContent = "先选一个 agent.py 或压缩包";
+    $("upload-msg").className = "msg bad";
+    return;
+  }
   $("upload-btn").disabled = true;
-  $("upload-msg").textContent = "上传并校验中…";
+  $("upload-msg").textContent = "";
   $("upload-msg").className = "msg";
   const fd = new FormData();
   fd.append("file", file);
   fd.append("name", $("upload-name").value.trim());
-  try {
-    const data = await api("/api/teams/upload", { method: "POST", body: fd });
+  const hadName = !!$("upload-name").value.trim();
+  setUploadProgress(0, "上传 0%");
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", "/api/teams/upload");
+  xhr.upload.onprogress = (e) => {
+    if (!e.lengthComputable) return;
+    const pct = e.loaded / e.total * 100;
+    setUploadProgress(pct, `上传 ${pct.toFixed(0)}%`);
+  };
+  xhr.upload.onload = () => {
+    setUploadProgress(100, "服务器校验中…", true);
+  };
+  xhr.onerror = () => {
+    $("upload-msg").textContent = "网络错误";
+    $("upload-msg").className = "msg bad";
+    $("upload-progress").classList.add("hidden");
+    $("upload-btn").disabled = false;
+  };
+  xhr.onload = async () => {
+    let data = {};
+    try { data = JSON.parse(xhr.responseText || "{}"); } catch (e) {}
+    if (xhr.status < 200 || xhr.status >= 300 || data.ok === false) {
+      const msg = data.error || `HTTP ${xhr.status}`;
+      $("upload-msg").textContent = msg;
+      $("upload-msg").className = "msg bad";
+      $("upload-progress").classList.add("hidden");
+      $("upload-btn").disabled = false;
+      toast("上传失败", "bad");
+      return;
+    }
+    setUploadProgress(100, "完成");
     $("upload-msg").textContent = `已添加：${data.team.name}`;
     $("upload-msg").className = "msg ok";
     $("upload-file").value = "";
-    const hadName = !!$("upload-name").value.trim();
     $("upload-name").value = "";
     await loadTeams();
     state.selectedTeams.add(data.team.id);
     renderPickGrid();
     if (!hadName) openRename(data.team, "给新队伍取个名字");
     else toast(`已上传「${data.team.name}」`);
-  } catch (e) {
-    $("upload-msg").textContent = e.message;
-    $("upload-msg").className = "msg bad";
-    toast("上传失败", "bad");
-  } finally {
     $("upload-btn").disabled = false;
-  }
+    setTimeout(() => $("upload-progress").classList.add("hidden"), 900);
+  };
+  xhr.send(fd);
 }
 
 /* ---------------- maps ---------------- */
@@ -467,15 +515,74 @@ function renderResult(job) {
       return `<td>${pm ? `${pct(pm.winrate)} (${pm.w}/${pm.games})` : "-"}</td>`;
     }).join("")}</tr>`).join("");
 
-  const names = Object.fromEntries(res.rows.map(r => [r.id, r.name]));
-  $("pair-body").innerHTML = res.pairs.map(p => `
-    <tr><td>${esc(names[p.a] || p.a)}</td><td>${esc(names[p.b] || p.b)}</td>
-    <td>${p.games}</td><td>${p.a_wins}</td><td>${p.b_wins}</td><td>${p.draws}</td></tr>`).join("");
+  renderMatchupCards(res);
 
   $("export-csv").onclick = () => {
     if (state.latestJob) window.location = `/api/jobs/${encodeURIComponent(state.latestJob.id)}/csv`;
   };
   setTab(state.activeTab);
+}
+
+function teamColor(name) {
+  let h = 0;
+  for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return `hsl(${h}, 62%, 48%)`;
+}
+
+function renderMatchupCards(res) {
+  const box = $("matchup-grid");
+  box.innerHTML = "";
+  const byTeam = new Map();
+  for (const row of res.rows) byTeam.set(row.id, { row, opponents: [] });
+  for (const p of res.pairs) {
+    if (byTeam.has(p.a)) {
+      byTeam.get(p.a).opponents.push({
+        id: p.b, wins: p.a_wins, losses: p.b_wins, draws: p.draws, games: p.games,
+      });
+    }
+    if (byTeam.has(p.b)) {
+      byTeam.get(p.b).opponents.push({
+        id: p.a, wins: p.b_wins, losses: p.a_wins, draws: p.draws, games: p.games,
+      });
+    }
+  }
+  const rank = Object.fromEntries(res.rows.map(r => [r.id, r.rank]));
+  const names = Object.fromEntries(res.rows.map(r => [r.id, r.name]));
+  for (const row of res.rows) {
+    const info = byTeam.get(row.id);
+    const color = teamColor(row.name);
+    const card = document.createElement("div");
+    card.className = "matchup-card";
+    card.style.setProperty("--team", color);
+    const totalW = info.opponents.reduce((a, x) => a + x.wins, 0);
+    const totalL = info.opponents.reduce((a, x) => a + x.losses, 0);
+    const totalD = info.opponents.reduce((a, x) => a + x.draws, 0);
+    const head = document.createElement("div");
+    head.className = "matchup-head";
+    head.innerHTML = `<span class="matchup-dot"></span>
+      <span class="matchup-name">${esc(row.name)}</span>
+      <span class="matchup-total">总 ${totalW}-${totalL}-${totalD}</span>`;
+    card.append(head);
+    info.opponents.sort((a, b) => (rank[a.id] || 99) - (rank[b.id] || 99));
+    for (const o of info.opponents) {
+      const rate = o.games ? o.wins / o.games * 100 : 0;
+      const line = document.createElement("div");
+      line.className = "matchup-row";
+      line.innerHTML = `
+        <div class="matchup-opp">对自己 ${esc(names[o.id] || o.id)}</div>
+        <div class="matchup-score">${o.wins}W-${o.losses}L-${o.draws}D</div>
+        <div class="matchup-rate">${pct(rate)}</div>
+        <div class="matchup-bar"><i style="width:${rate.toFixed(1)}%"></i></div>`;
+      card.append(line);
+    }
+    if (!info.opponents.length) {
+      const empty = document.createElement("div");
+      empty.className = "matchup-empty";
+      empty.textContent = "没有可展示的对阵";
+      card.append(empty);
+    }
+    box.append(card);
+  }
 }
 
 function setTab(tab) {
@@ -510,67 +617,180 @@ function renderDashboard() {
     </div>`).join("");
 }
 
-async function loadHistory() {
+async function loadLatest() {
   try {
-    const jobs = await api("/api/jobs");
-    state.historyJobs = jobs;
-    renderHistory();
+    const data = await api("/api/jobs?status=done&limit=1&offset=0");
+    const item = data.items?.[0];
+    if (!item) return;
+    const detail = await api(`/api/jobs/${encodeURIComponent(item.id)}`);
+    state.latestJob = detail.job;
+    state.latestResult = detail.job.result;
     if (!state.currentJob) {
-      const active = jobs.find(j => ["queued", "running"].includes(j.status));
-      const done = jobs.find(j => j.status === "done");
-      if (active) {
-        const data = await api(`/api/jobs/${encodeURIComponent(active.id)}`);
-        state.currentJob = data.job;
-        renderJob(data.job);
-        startPolling(active.id);
-      } else if (done) {
-        const data = await api(`/api/jobs/${encodeURIComponent(done.id)}`);
-        state.currentJob = data.job;
-        state.latestJob = data.job;
-        state.latestResult = data.job.result;
-        renderJob(data.job);
-        renderDashboard();
-      }
+      state.currentJob = detail.job;
+      renderJob(detail.job);
     }
     renderDashboard();
   } catch (e) { /* ignore */ }
 }
 
+async function loadActive() {
+  try {
+    for (const status of ("running", "queued")) {
+      const data = await api(`/api/jobs?status=${status}&limit=1&offset=0`);
+      const item = data.items?.[0];
+      if (item) {
+        const detail = await api(`/api/jobs/${encodeURIComponent(item.id)}`);
+        state.currentJob = detail.job;
+        renderJob(detail.job);
+        startPolling(detail.job.id);
+        return;
+      }
+    }
+  } catch (e) { /* ignore */ }
+}
+
+async function loadHistory(showLoading = false) {
+  if (showLoading) {
+    $("history-list").innerHTML = `<div class="history-skeleton">${"<div class='skeleton-row'></div>".repeat(5)}</div>`;
+  }
+  state.historyLoading = true;
+  try {
+    const params = new URLSearchParams({
+      limit: String(state.historyPageSize),
+      offset: String(state.historyPage * state.historyPageSize),
+      q: state.historyQuery,
+      status: state.historyStatus,
+    });
+    const data = await api("/api/jobs?" + params.toString());
+    state.historyJobs = data.items || [];
+    state.historyTotal = data.total || 0;
+    const ids = new Set(state.historyJobs.map(j => j.id));
+    state.selectedJobs = new Set([...state.selectedJobs].filter(id => ids.has(id)));
+    renderHistory();
+  } catch (e) {
+    $("history-list").innerHTML = `<div class="empty"><div class="empty-icon">!</div><p>${esc(e.message)}</p></div>`;
+  } finally {
+    state.historyLoading = false;
+  }
+}
+
 function renderHistory() {
   const box = $("history-list");
   const jobs = state.historyJobs || [];
+  const total = state.historyTotal || 0;
+  const pages = Math.max(1, Math.ceil(total / state.historyPageSize));
+  const start = state.historyPage * state.historyPageSize;
+  $("history-total").textContent = total
+    ? `共 ${total} 条 · 当前 ${start + 1}-${Math.min(start + jobs.length, total)}`
+    : "0 条";
+  $("history-page").textContent = `${state.historyPage + 1} / ${pages}`;
+  $("history-prev").disabled = state.historyPage <= 0;
+  $("history-next").disabled = state.historyPage >= pages - 1;
+  $("history-delete-selected").disabled = state.selectedJobs.size === 0;
+
   if (!jobs.length) {
-    box.innerHTML = `<div class="empty"><div class="empty-icon">◷</div><p>还没有历史任务。</p></div>`;
+    box.innerHTML = `<div class="empty"><div class="empty-icon">◷</div><p>没有匹配的历史任务。</p></div>`;
     return;
   }
   box.innerHTML = "";
   for (const j of jobs) {
     const item = document.createElement("div");
-    item.className = "history-item";
-    const left = document.createElement("div");
-    left.className = "h-left";
+    item.className = "history-item" + (state.selectedJobs.has(j.id) ? " selected" : "");
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.className = "h-check";
+    check.checked = state.selectedJobs.has(j.id);
+    check.onclick = (e) => e.stopPropagation();
+    check.onchange = () => {
+      if (check.checked) state.selectedJobs.add(j.id);
+      else state.selectedJobs.delete(j.id);
+      item.classList.toggle("selected", check.checked);
+      $("history-delete-selected").disabled = state.selectedJobs.size === 0;
+    };
+    const main = document.createElement("div");
+    main.className = "h-main";
     const title = document.createElement("div");
     title.className = "h-title";
     title.textContent = `${j.mode === "single" ? "单挑" : "循环赛"} · ${(j.teams || []).join(" / ")}`;
     const sub = document.createElement("div");
     sub.className = "h-sub";
     sub.textContent = `${j.id} · ${(j.maps || []).join(", ")} · ${j.games_per_side} 局/边 · 并发 ${j.workers}`;
-    left.append(title, sub);
+    main.append(title, sub);
     const st = document.createElement("div");
     st.className = "h-state " + j.status;
     st.textContent = `${({ queued: "排队", running: "运行中", done: "完成", error: "失败" })[j.status] || j.status} · ${j.done_legs || 0}/${j.total_legs || 0}`;
-    item.append(left, st);
-    item.onclick = async () => {
-      try {
-        const data = await api(`/api/jobs/${encodeURIComponent(j.id)}`);
-        state.currentJob = data.job;
-        renderJob(data.job);
-        if (data.job.result) renderResult(data.job);
-        setView("results");
-        if (["queued", "running"].includes(data.job.status)) startPolling(j.id);
-      } catch (e) { toast(e.message, "bad"); }
-    };
+    const actions = document.createElement("div");
+    actions.className = "h-actions";
+    const view = document.createElement("button");
+    view.className = "h-view";
+    view.textContent = "查看";
+    view.onclick = (e) => { e.stopPropagation(); viewJob(j.id); };
+    const del = document.createElement("button");
+    del.className = "h-del";
+    del.textContent = "删除";
+    del.onclick = (e) => { e.stopPropagation(); deleteHistoryJob(j); };
+    actions.append(view, del);
+    item.append(check, main, st, actions);
+    item.onclick = () => viewJob(j.id);
     box.append(item);
+  }
+}
+
+async function viewJob(jobId) {
+  try {
+    const data = await api(`/api/jobs/${encodeURIComponent(jobId)}`);
+    state.currentJob = data.job;
+    renderJob(data.job);
+    if (data.job.result) renderResult(data.job);
+    setView("results");
+    if (["queued", "running"].includes(data.job.status)) startPolling(jobId);
+  } catch (e) {
+    toast(e.message, "bad");
+  }
+}
+
+async function deleteHistoryJob(job) {
+  if (!confirm(`删除历史任务 ${job.id}？此操作不可恢复。`)) return;
+  try {
+    await api(`/api/jobs/${encodeURIComponent(job.id)}`, { method: "DELETE" });
+    state.selectedJobs.delete(job.id);
+    if (state.currentJob?.id === job.id) {
+      state.currentJob = null;
+      state.latestJob = null;
+      state.latestResult = null;
+      renderDashboard();
+    }
+    await loadHistory();
+    await loadLatest();
+    toast("已删除历史任务");
+  } catch (e) {
+    toast(e.message, "bad");
+  }
+}
+
+async function batchDeleteHistory() {
+  const ids = [...state.selectedJobs];
+  if (!ids.length) return;
+  if (!confirm(`删除选中的 ${ids.length} 条历史任务？运行中的任务会被跳过。`)) return;
+  try {
+    const data = await api("/api/jobs/batch-delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    });
+    state.selectedJobs.clear();
+    if (state.currentJob && data.deleted.includes(state.currentJob.id)) {
+      state.currentJob = null;
+      state.latestJob = null;
+      state.latestResult = null;
+    }
+    await loadHistory();
+    await loadLatest();
+    renderDashboard();
+    const skipped = data.skipped?.length || 0;
+    toast(`已删除 ${data.deleted.length} 条${skipped ? `，跳过 ${skipped} 条` : ""}`);
+  } catch (e) {
+    toast(e.message, "bad");
   }
 }
 
@@ -579,17 +799,18 @@ async function init() {
   try {
     await loadStatus();
     await Promise.all([loadTeams(), loadMaps()]);
+    await loadActive();
+    await loadLatest();
     await loadHistory();
     const hash = location.hash.replace("#", "");
     setView(VIEW_META[hash] ? hash : "dashboard");
+    state.historyLoaded = true;
     if (!state.currentJob) renderDashboard();
   } catch (e) {
     $("platform-badge").classList.add("bad");
     $("platform-badge").querySelector("span:last-child").textContent = "加载失败";
     toast(e.message, "bad");
   }
-  if (state.historyTimer) clearInterval(state.historyTimer);
-  state.historyTimer = setInterval(loadHistory, 5000);
 }
 
 document.querySelectorAll(".nav-item").forEach(b => b.onclick = () => setView(b.dataset.view));
@@ -629,6 +850,7 @@ $("upload-file").onchange = (e) => {
   if (e.target.files[0]) {
     $("upload-msg").textContent = `已选择：${e.target.files[0].name}`;
     $("upload-msg").className = "msg";
+    $("upload-progress").classList.add("hidden");
   }
 };
 const dz = $("drop-zone");
@@ -638,6 +860,31 @@ dz.addEventListener("drop", (e) => {
   e.preventDefault(); dz.classList.remove("drag");
   if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]);
 });
+
+$("back-history").onclick = () => setView("history");
+$("history-refresh").onclick = () => loadHistory(true);
+$("history-delete-selected").onclick = batchDeleteHistory;
+$("history-prev").onclick = () => {
+  if (state.historyPage > 0) { state.historyPage -= 1; loadHistory(true); }
+};
+$("history-next").onclick = () => {
+  const pages = Math.max(1, Math.ceil(state.historyTotal / state.historyPageSize));
+  if (state.historyPage + 1 < pages) { state.historyPage += 1; loadHistory(true); }
+};
+let historySearchTimer = null;
+$("history-search").oninput = (e) => {
+  state.historyQuery = e.target.value;
+  clearTimeout(historySearchTimer);
+  historySearchTimer = setTimeout(() => {
+    state.historyPage = 0;
+    loadHistory(true);
+  }, 300);
+};
+$("history-status").onchange = (e) => {
+  state.historyStatus = e.target.value;
+  state.historyPage = 0;
+  loadHistory(true);
+};
 
 $("modal-save").onclick = saveRename;
 $("modal-cancel").onclick = closeModal;

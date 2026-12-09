@@ -405,19 +405,68 @@ def create_job(payload):
     return job
 
 
-def list_jobs():
+def list_jobs(limit=20, offset=0, query="", status=""):
+    limit = max(1, min(int(limit), 100))
+    offset = max(0, int(offset))
     with JOB_LOCK:
         rows = list(JOBS.values())
+    name_map = {t["id"]: t["name"] for t in teams.list_teams()}
+    query = (query or "").strip().lower()
+    status = (status or "").strip().lower()
+
+    def team_names(job):
+        return [name_map.get(t, t) for t in job.get("team_ids", [])]
+
+    def matches(job):
+        if status and job.get("status") != status:
+            return False
+        if not query:
+            return True
+        hay = " ".join([
+            job.get("id", ""),
+            " ".join(team_names(job)),
+            " ".join(job.get("maps", []) or []),
+            job.get("mode", ""),
+            job.get("status", ""),
+        ]).lower()
+        return query in hay
+
+    rows = [j for j in rows if matches(j)]
     rows.sort(key=lambda j: j.get("created", 0), reverse=True)
-    out = []
-    for j in rows[:50]:
-        out.append({k: j.get(k) for k in
-                    ("id", "mode", "status", "progress", "done_legs", "total_legs",
-                     "created", "started", "finished", "workers", "games_per_side",
-                     "maps", "ranking", "team_ids")})
-        out[-1]["teams"] = [teams.get_team(t)["name"] if teams.get_team(t) else t
-                            for t in j.get("team_ids", [])]
-    return out
+    total = len(rows)
+    page = rows[offset:offset + limit]
+    items = []
+    for j in page:
+        item = {k: j.get(k) for k in
+                ("id", "mode", "status", "progress", "done_legs", "total_legs",
+                 "created", "started", "finished", "workers", "games_per_side",
+                 "maps", "ranking", "team_ids")}
+        item["teams"] = team_names(j)
+        items.append(item)
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+def delete_job(job_id):
+    with JOB_LOCK:
+        job = JOBS.get(job_id)
+        if not job:
+            return False, "job not found"
+        if job.get("status") in ("running", "queued"):
+            return False, "cannot delete a running or queued job"
+        JOBS.pop(job_id, None)
+    shutil.rmtree(config.JOBS_DIR / job_id, ignore_errors=True)
+    return True, "deleted"
+
+
+def delete_jobs(ids):
+    deleted, skipped = [], []
+    for job_id in ids:
+        ok, msg = delete_job(job_id)
+        if ok:
+            deleted.append(job_id)
+        else:
+            skipped.append({"id": job_id, "error": msg})
+    return deleted, skipped
 
 
 def get_job(job_id):

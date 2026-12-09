@@ -105,7 +105,16 @@ def api_create_job():
 
 @app.get("/api/jobs")
 def api_jobs():
-    return jsonify(jobs.list_jobs())
+    try:
+        limit = int(request.args.get("limit", 20))
+        offset = int(request.args.get("offset", 0))
+    except ValueError:
+        return jsonify({"ok": False, "error": "limit/offset must be integers"}), 400
+    return jsonify(jobs.list_jobs(
+        limit=limit, offset=offset,
+        query=request.args.get("q", ""),
+        status=request.args.get("status", ""),
+    ))
 
 
 @app.get("/api/jobs/<job_id>")
@@ -114,6 +123,24 @@ def api_job(job_id):
     if not job:
         return jsonify({"ok": False, "error": "job not found"}), 404
     return jsonify({"ok": True, "job": job})
+
+
+@app.delete("/api/jobs/<job_id>")
+def api_delete_job(job_id):
+    ok, msg = jobs.delete_job(job_id)
+    if ok:
+        return jsonify({"ok": True, "message": msg})
+    return jsonify({"ok": False, "error": msg}), 400
+
+
+@app.post("/api/jobs/batch-delete")
+def api_batch_delete_jobs():
+    payload = request.get_json(silent=True) or {}
+    ids = payload.get("ids") or []
+    if not isinstance(ids, list) or not ids:
+        return jsonify({"ok": False, "error": "ids must be a non-empty list"}), 400
+    deleted, skipped = jobs.delete_jobs([str(x) for x in ids])
+    return jsonify({"ok": True, "deleted": deleted, "skipped": skipped})
 
 
 @app.get("/api/jobs/<job_id>/csv")
