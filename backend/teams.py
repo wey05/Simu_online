@@ -221,13 +221,18 @@ def _friendly_load_error(msg):
 def _validate_agent(agent_path):
     if not config.PLATFORM or not config.CORE:
         return True, "platform not found; skipped validation"
+    modname = "agent_under_test_" + uuid.uuid4().hex[:10]
     code = (
-        "import importlib.util\n"
+        "import importlib.util, sys\n"
         f"p = {str(agent_path)!r}\n"
-        "s = importlib.util.spec_from_file_location('agent_under_test', p)\n"
+        f"s = importlib.util.spec_from_file_location({modname!r}, p)\n"
         "m = importlib.util.module_from_spec(s)\n"
-        "s.loader.exec_module(m)\n"
-        "a = m.Agent()\n"
+        f"sys.modules[{modname!r}] = m\n"
+        "try:\n"
+        "    s.loader.exec_module(m)\n"
+        "    a = m.Agent()\n"
+        "finally:\n"
+        f"    sys.modules.pop({modname!r}, None)\n"
         "print('LOAD_OK')\n"
     )
     env = dict(os.environ)
