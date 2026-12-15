@@ -465,7 +465,7 @@ function renderTeams() {
   $("count-builtin").textContent = builtinCount;
   $("count-uploaded").textContent = uploadedCount;
   $("count-selected").textContent = selectedCount;
-  $("nav-team-count").textContent = all.length || "-";
+  $("nav-team-count").textContent = all.length;
   document.querySelectorAll("#team-filter .filter-btn").forEach((button) => {
     button.classList.toggle("active", button.dataset.filter === state.teamFilter);
   });
@@ -1058,10 +1058,10 @@ function renderDashboard() {
   document.querySelectorAll('[data-preset="builtin"]').forEach((button) => {
     button.classList.toggle("hidden", builtinCount < 2);
   });
-  $("stat-builtin").textContent = builtinCount || "-";
+  $("stat-builtin").textContent = builtinCount;
   $("stat-uploaded").textContent = uploadedCount;
   $("stat-done").textContent = state.doneTotal || 0;
-  $("stat-maps").textContent = state.maps.length || "-";
+  $("stat-maps").textContent = state.maps.length;
 
   const detailButton = $("latest-detail");
   detailButton.disabled = !state.latestResult;
