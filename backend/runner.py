@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Official-engine subprocess runner for one leg (5 red + 5 blue games)."""
+import json
 import os
 import re
 import subprocess
@@ -30,12 +31,46 @@ RESULT_PATTERNS = [
 ]
 
 
+_MAP_GRID_CACHE = {}
+
+
+def _map_grid(path):
+    """Read the terrain grid for lightweight UI previews.
+
+    The engine's map format stores one-character cell codes.  We keep the
+    preview as compact row strings so /api/maps stays small (a few KB for all
+    maps) while the browser can still draw an accurate minimap.
+    """
+    key = str(path)
+    cached = _MAP_GRID_CACHE.get(key)
+    if cached is not None:
+        return cached
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        cells = data.get("cells") or {}
+        rows = cells.get("rows") or []
+        grid = {
+            "width": int(cells.get("width") or (len(rows[0]) if rows else 0)),
+            "height": int(cells.get("height") or len(rows)),
+            "rows": ["".join(str(cell) for cell in row) for row in rows],
+        }
+    except Exception:
+        grid = {"width": 0, "height": 0, "rows": []}
+    _MAP_GRID_CACHE[key] = grid
+    return grid
+
+
 def list_maps():
     maps = []
     for p in sorted(config.MAPS_DIR.glob("*.map")):
         name = p.stem
-        size = 16 if "16" in name else 24
-        maps.append({"name": name, "path": str(p), "size": size})
+        grid = _map_grid(p)
+        width = grid["width"] or (16 if "16" in name else 24)
+        maps.append({
+            "name": name, "path": str(p), "size": width,
+            "width": grid["width"], "height": grid["height"],
+            "grid": grid["rows"],
+        })
     order = {n: i for i, n in enumerate(["default", "my16_a", "my16_b",
                                          "my24_b", "my24_c", "my24_d"])}
     maps.sort(key=lambda m: (order.get(m["name"], 99), m["name"]))
