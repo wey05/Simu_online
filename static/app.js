@@ -140,6 +140,20 @@ function sideLabel(side) {
 function rankingLabel(ranking) {
   return { winrate: "胜率优先", points: "积分优先", avg_points: "场均分优先" }[ranking] || ranking;
 }
+function kindLabel(kind) {
+  return {
+    normal: "正常",
+    crash_both: "双方崩溃",
+    crash_red: "红方崩溃",
+    crash_blue: "蓝方崩溃",
+    timeout_both: "双方超时",
+    timeout_red: "红方超时",
+    timeout_blue: "蓝方超时",
+    fatal: "严重异常",
+    runner_error: "运行器异常",
+    unknown: "未知",
+  }[kind] || kind;
+}
 function statusLabel(status) {
   return { queued: "排队中", running: "运行中", done: "已完成", error: "失败" }[status] || status || "?";
 }
@@ -1248,7 +1262,7 @@ function renderResult(job) {
     ["参赛队伍", result.rows.length],
     ["总局数", result.games_total],
     ["异常 leg", result.bad_legs],
-    ["对局类型", Object.entries(result.kinds || {}).map(([kind, count]) => `${kind}:${count}`).join(" ") || "—"],
+    ["对局类型", Object.entries(result.kinds || {}).map(([kind, count]) => `${kindLabel(kind)} ${count}`).join(" · ") || "—"],
   ];
   $("result-summary").innerHTML = summaries.map(([label, value]) => `<span>${esc(label)} <b>${esc(value)}</b></span>`).join("");
 
@@ -1787,6 +1801,7 @@ function bindEvents() {
   });
 
   // Results tabs
+  $("back-history").addEventListener("click", () => setView("history"));
   document.querySelectorAll("#result-tabs .tab").forEach((button) => {
     button.addEventListener("click", () => setTab(button.dataset.tab));
   });
@@ -1865,12 +1880,6 @@ function bindEvents() {
   $("confirm-ok").addEventListener("click", () => resolveConfirm(true));
   $("confirm-cancel").addEventListener("click", () => resolveConfirm(false));
   $("confirm-backdrop").addEventListener("click", () => resolveConfirm(false));
-  $("confirm-modal").addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && confirmResolver) {
-      event.preventDefault();
-      resolveConfirm(true);
-    }
-  });
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
