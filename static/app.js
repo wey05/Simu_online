@@ -74,7 +74,7 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 const VIEW_META = {
   dashboard: { title: "概览", subtitle: "今天想测哪一队？", crumb: "OVERVIEW" },
-  teams: { title: "队伍", subtitle: "内置强队与你的上传队伍", crumb: "TEAM ROSTER" },
+  teams: { title: "队伍", subtitle: "本地预置与你的上传队伍", crumb: "TEAM ROSTER" },
   battle: { title: "对战", subtitle: "选队伍、地图和赛制，然后开跑", crumb: "MATCH SETUP" },
   results: { title: "评测详情", subtitle: "总排名、分图胜率与对阵关系", crumb: "MATCH REPORT" },
   history: { title: "历史", subtitle: "每一次评测都留有记录，可以复用配置", crumb: "TASK ARCHIVE" },
@@ -125,7 +125,7 @@ function isBuiltinTeam(id) {
 function teamKindHtml(team) {
   if (!team) return '<span class="team-kind uploaded">上传</span>';
   return team.builtin
-    ? '<span class="team-kind builtin">内置</span>'
+    ? '<span class="team-kind builtin">预置</span>'
     : '<span class="team-kind uploaded">上传</span>';
 }
 function orderedSelectedTeams() {
@@ -411,9 +411,9 @@ function teamCardHtml(team) {
   const builtin = !!team.builtin;
   const index = builtin ? state.teams.filter((item) => item.builtin).indexOf(team) + 1 : 0;
   const name = team.name || team.id;
-  const description = team.description || (builtin ? "内置强队" : team.agent || "本地上传");
+  const description = team.description || (builtin ? "本地预置队伍" : team.agent || "本地上传");
   const meta = builtin
-    ? `<span class="team-kind builtin">内置</span><span>SEED ${pad2(index)}</span>`
+    ? `<span class="team-kind builtin">预置</span><span>SEED ${pad2(index)}</span>`
     : '<span class="team-kind uploaded">上传</span><span>LOCAL</span>';
   const manage = builtin ? "" : `
     <button class="icon-btn" type="button" data-action="rename" title="重命名" aria-label="重命名 ${esc(name)}">${ICONS.rename}</button>
@@ -703,7 +703,7 @@ function renderPickGrid() {
         <span class="pick-check"></span>
         ${avatarHtml(team.name, "xs")}
         <span class="pick-name">${esc(team.name)}</span>
-        <span class="pick-tag">${team.builtin ? "CORE" : "UPLOAD"}</span>
+        <span class="pick-tag">${team.builtin ? "PRE" : "UPLOAD"}</span>
       </button>`;
   }).join("");
   grid.classList.toggle("hidden", list.length === 0);
@@ -1055,6 +1055,9 @@ async function startJob() {
 function renderDashboard() {
   const builtinCount = state.teams.filter((team) => team.builtin).length;
   const uploadedCount = state.teams.length - builtinCount;
+  document.querySelectorAll('[data-preset="builtin"]').forEach((button) => {
+    button.classList.toggle("hidden", builtinCount < 2);
+  });
   $("stat-builtin").textContent = builtinCount || "-";
   $("stat-uploaded").textContent = uploadedCount;
   $("stat-done").textContent = state.doneTotal || 0;
@@ -1561,14 +1564,18 @@ function applyConfig(job) {
 function latestTeamIds(count) {
   const ids = (state.latestResult?.rows || []).map((row) => row.id).filter((id) => teamById(id));
   if (ids.length >= count) return ids.slice(0, count);
-  const fallback = state.teams.filter((team) => team.builtin).slice(0, count).map((team) => team.id);
+  const fallback = state.teams.slice(0, count).map((team) => team.id);
   return [...new Set([...ids, ...fallback])].slice(0, count);
 }
 function applyPreset(preset) {
   const defaultMap = state.maps.find((map) => map.name === "default") || state.maps[0];
   if (!defaultMap || state.teams.length < 2) return toast("还没有可用的队伍或地图", "bad");
   if (preset === "builtin") {
-    state.selectedTeams = new Set(state.teams.filter((team) => team.builtin).map((team) => team.id));
+    const builtinTeams = state.teams.filter((team) => team.builtin);
+    if (builtinTeams.length < 2) {
+      return toast("还没有本地预置队伍，先上传队伍或使用单挑速测。", "bad");
+    }
+    state.selectedTeams = new Set(builtinTeams.map((team) => team.id));
     state.mode = "round_robin";
     state.games = 1;
   } else {

@@ -125,7 +125,7 @@
           <div class="hero-copy">
             <div class="hero-kicker"><span class="live-dot"></span>3V3 TANK BENCHMARK <span class="sep">/</span> LOCAL DECK</div>
             <h2>把强队拉上同一个擂台，<br><span>用数据分高下。</span></h2>
-            <p>内置第八轮前 10 名，随时上传自己的 agent。自由组合地图、赛制与并发，全部对局走官方引擎，胜率、积分和分图表现一次看全。</p>
+            <p>本地预置队伍与上传队伍同台参战。自由组合地图、赛制与并发，全部对局走官方引擎，胜率、积分和分图表现一次看全。</p>
             <div class="hero-actions">
               <button class="btn hero-primary" type="button" data-go="battle">
                 开始评测
@@ -153,9 +153,9 @@
 
         <div class="stat-grid">
           <div class="stat-card">
-            <div class="stat-top"><span class="stat-label">内置强队</span><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span></div>
+            <div class="stat-top"><span class="stat-label">预置队伍</span><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span></div>
             <strong id="stat-builtin">-</strong>
-            <span class="stat-sub">第八轮前 10 名</span>
+            <span class="stat-sub">本地预置，不随仓库分发</span>
           </div>
           <div class="stat-card">
             <div class="stat-top"><span class="stat-label">我的队伍</span><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4.5 15v3A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5v-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
@@ -212,7 +212,7 @@
                 </button>
                 <button class="preset" type="button" data-preset="builtin">
                   <span class="preset-code">10</span>
-                  <span class="preset-body"><b>内置十队巡礼</b><small>全部内置队伍 · 默认图 · 每边 1 局</small></span>
+                  <span class="preset-body"><b>预置巡礼</b><small>全部本地预置 · 默认图 · 每边 1 局</small></span>
                   <span class="preset-arrow">→</span>
                 </button>
               </div>
@@ -291,7 +291,7 @@
           <div class="roster-tools">
             <div class="segmented filter-seg" id="team-filter" role="group" aria-label="筛选队伍">
               <button class="filter-btn active" type="button" data-filter="all">全部 <b id="count-all">-</b></button>
-              <button class="filter-btn" type="button" data-filter="builtin">内置 <b id="count-builtin">-</b></button>
+              <button class="filter-btn" type="button" data-filter="builtin">预置 <b id="count-builtin">-</b></button>
               <button class="filter-btn" type="button" data-filter="uploaded">我的 <b id="count-uploaded">-</b></button>
               <button class="filter-btn" type="button" data-filter="selected">已选 <b id="count-selected">0</b></button>
             </div>
@@ -341,7 +341,7 @@
               <div class="pick-tools">
                 <div class="segmented filter-seg" id="pick-filter" role="group" aria-label="筛选可参战队伍">
                   <button class="filter-btn active" type="button" data-filter="all">全部 <b id="pick-count-all">-</b></button>
-                  <button class="filter-btn" type="button" data-filter="builtin">内置 <b id="pick-count-builtin">-</b></button>
+                  <button class="filter-btn" type="button" data-filter="builtin">预置 <b id="pick-count-builtin">-</b></button>
                   <button class="filter-btn" type="button" data-filter="uploaded">上传 <b id="pick-count-uploaded">-</b></button>
                 </div>
                 <label class="search-field pick-search-field">

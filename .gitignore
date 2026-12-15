@@ -10,6 +10,8 @@ data/jobs/*
 !data/jobs/.gitkeep
 teams/uploads/*
 !teams/uploads/.gitkeep
+teams/builtin/*
+!teams/builtin/.gitkeep
 *.log
 .DS_Store
 Thumbs.db
